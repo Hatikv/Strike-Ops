@@ -117,6 +117,46 @@
   }
   #playersList { color:#9ec5fe; font-size:14px; min-height:20px; font-weight:600; }
   #netStatus { color:#ffd24a; font-size:13px; }
+
+  /* Controles táctiles: solo aparecen en dispositivos táctiles */
+  #mobileControls { display:none; position:fixed; inset:0; z-index:15; pointer-events:none; touch-action:none; }
+  #lookZone { position:absolute; right:0; top:18%; width:58%; height:55%; pointer-events:auto; touch-action:none; }
+  #joystick { position:absolute; left:22px; bottom:28px; width:132px; height:132px; border:2px solid rgba(255,255,255,.42); border-radius:50%; background:rgba(10,18,28,.28); pointer-events:auto; touch-action:none; }
+  #stick { position:absolute; left:39px; top:39px; width:50px; height:50px; border-radius:50%; background:rgba(255,210,74,.78); border:2px solid rgba(255,255,255,.8); box-shadow:0 3px 12px #0008; }
+  .touchBtn { position:absolute; pointer-events:auto; touch-action:none; border:1px solid rgba(255,255,255,.65); color:#fff; background:rgba(12,20,30,.72); border-radius:50%; font-weight:800; text-shadow:0 1px 3px #000; box-shadow:0 3px 12px #0008; user-select:none; }
+  #fireBtn { right:22px; bottom:34px; width:76px; height:76px; background:rgba(180,35,35,.78); font-size:14px; }
+  #jumpBtn { right:112px; bottom:120px; width:58px; height:58px; }
+  #reloadBtn { right:24px; bottom:126px; width:54px; height:54px; font-size:12px; }
+  #pickupBtn { right:184px; bottom:40px; width:62px; height:62px; font-size:11px; display:none; }
+  #sprintBtn { left:164px; bottom:38px; width:58px; height:58px; font-size:11px; }
+  @media (pointer:coarse), (max-width:800px) {
+    #mobileControls.active { display:block; }
+    #hp { left:10px; bottom:10px; min-width:112px; width:34%; padding:7px 9px; }
+    #hp .label { font-size:9px; letter-spacing:.5px; }
+    #hpbar { height:7px; margin-top:5px; }
+    #ammo { right:10px; bottom:10px; min-width:100px; padding:7px 9px; }
+    #ammo .big { font-size:27px; }
+    #ammo .res { font-size:13px; }
+    #ammo .sub { font-size:8px; letter-spacing:.5px; }
+    #minimapBox { right:8px; bottom:88px; width:104px; height:104px; padding:5px; }
+    #minimap { width:92px; height:92px; }
+    #wave { left:8px; top:8px; font-size:12px; padding:7px 9px; }
+    #score { right:8px; top:8px; font-size:11px; padding:7px 9px; }
+    #score span { font-size:15px; }
+    #zoneHud { left:8px; top:48px; font-size:9px; padding:6px 8px; }
+    #aliveHud { right:8px; top:48px; font-size:9px; padding:6px 8px; }
+    #roomInfo { top:82px; left:8px; font-size:10px; }
+    #pickupPrompt { bottom:190px; font-size:11px; padding:7px 10px; }
+    #overlay h1, #lobby h1 { font-size:34px; letter-spacing:3px; }
+    #overlay p { font-size:12px; padding:0 18px; }
+    #overlay .go { padding:13px 24px; font-size:15px; }
+    #overlay .keys { display:none; }
+    #lobby { gap:10px; padding:16px 0; }
+    #lobby .subtitle { font-size:10px; letter-spacing:1px; padding:0 12px; }
+    #lobby input, #lobby button { width:min(82vw,300px); padding:12px; }
+    #lobby .hint { font-size:11px; }
+  }
+
 </style>
 </head>
 <body>
@@ -147,6 +187,15 @@
   <div id="msg"></div>
 </div>
 <div id="damage"></div><div id="flash"></div>
+<div id="mobileControls" aria-label="Controles táctiles">
+  <div id="lookZone"></div>
+  <div id="joystick"><div id="stick"></div></div>
+  <button class="touchBtn" id="fireBtn" type="button">FUEGO</button>
+  <button class="touchBtn" id="jumpBtn" type="button">SALTO</button>
+  <button class="touchBtn" id="reloadBtn" type="button">RECARGA</button>
+  <button class="touchBtn" id="pickupBtn" type="button">TOMAR</button>
+  <button class="touchBtn" id="sprintBtn" type="button">CORRER</button>
+</div>
 
 <div id="lobby">
   <h1>STRIKE OPS</h1>
@@ -694,6 +743,49 @@ const player = { pos: new THREE.Vector3(0, 1.7, 0), vel: new THREE.Vector3(), ya
 const keys = {};
 let mouseFiring = false;
 let fireCooldown = 0;
+const touchMode = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+let touchControlsActive = false;
+let touchMoveX = 0, touchMoveY = 0, touchFiring = false, touchJump = false, touchSprint = false;
+const mobileControls = document.getElementById('mobileControls');
+function setTouchButton(id, down, action){
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); action(true); });
+  const end = e => { e.preventDefault(); action(false); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', () => action(false));
+}
+setTouchButton('fireBtn', false, v => touchFiring = v);
+setTouchButton('jumpBtn', false, v => touchJump = v);
+setTouchButton('sprintBtn', false, v => touchSprint = v);
+document.getElementById('reloadBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); reload(); });
+document.getElementById('pickupBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tryPickupWeapon(); });
+
+const joystick = document.getElementById('joystick'), stick = document.getElementById('stick');
+let joyPointer = null;
+function moveStick(e){
+  const r = joystick.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+  const max = 43, len = Math.hypot(dx,dy), scale = len > max ? max/len : 1;
+  const x = dx*scale, y = dy*scale;
+  stick.style.transform = `translate(${x}px,${y}px)`;
+  touchMoveX = x/max; touchMoveY = y/max;
+}
+joystick.addEventListener('pointerdown', e => { e.preventDefault(); joyPointer=e.pointerId; joystick.setPointerCapture(e.pointerId); moveStick(e); });
+joystick.addEventListener('pointermove', e => { if(e.pointerId===joyPointer) moveStick(e); });
+function endJoy(e){ if(e.pointerId!==joyPointer) return; joyPointer=null; touchMoveX=touchMoveY=0; stick.style.transform='translate(0,0)'; }
+joystick.addEventListener('pointerup',endJoy); joystick.addEventListener('pointercancel',endJoy);
+
+const lookZone = document.getElementById('lookZone');
+let lookPointer = null, lastLookX = 0, lastLookY = 0;
+lookZone.addEventListener('pointerdown', e => { if(!touchControlsActive) return; e.preventDefault(); lookPointer=e.pointerId; lastLookX=e.clientX; lastLookY=e.clientY; lookZone.setPointerCapture(e.pointerId); });
+lookZone.addEventListener('pointermove', e => {
+  if(e.pointerId!==lookPointer) return; e.preventDefault();
+  player.yaw -= (e.clientX-lastLookX)*0.0042; player.pitch -= (e.clientY-lastLookY)*0.0042;
+  player.pitch=Math.max(-1.4,Math.min(1.4,player.pitch)); lastLookX=e.clientX; lastLookY=e.clientY;
+});
+function endLook(e){ if(e.pointerId===lookPointer) lookPointer=null; }
+lookZone.addEventListener('pointerup',endLook); lookZone.addEventListener('pointercancel',endLook);
+function enableTouchControls(){ touchControlsActive=true; mobileControls.classList.add('active'); }
+
 
 const WEAPONS = {
   rifle: { id: 'rifle', name: 'M4A1 TACTICAL · 5.56MM', magSize: 30, reserveMax: 150, fireRate: 0.11, damage: 34, pellets: 1, spread: 0.006, color: 0x9c8466, sound: () => sfx.shootRifle() },
@@ -1333,7 +1425,7 @@ socket.on('connect_error', () => setNetStatus('No se pudo conectar. Comprueba qu
 function enterRoom(code, host){
   roomCode = code; isRoomHost = host;
   document.getElementById('roomInfo').textContent = 'SALA: ' + roomCode + ' · BATTLE ROYALE';
-  document.getElementById('overlay').querySelector('.go').textContent = host ? 'INICIAR PARTIDA' : 'ESPERAR AL ANFITRIÓN';
+  document.getElementById('overlay').querySelector('.go').textContent = host ? (touchMode ? 'TOCAR PARA INICIAR' : 'INICIAR PARTIDA') : 'ESPERAR AL ANFITRIÓN';
   lobby.style.display = 'none';
   document.getElementById('overlay').style.display = 'flex';
   msg('Sala ' + roomCode + ' lista. ¡Esperando al escuadrón!', 3000);
@@ -1396,7 +1488,7 @@ socket.on('roomSnapshot', data => {
   if(data.started){
     gameStarted = true;
     lobby.style.display = 'none';
-    document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
+    document.getElementById('overlay').querySelector('.go').textContent = touchMode ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
     if(Number(data.wave) > 0 && wave === 0){
       // Un jugador que llega tarde entra directamente a la oleada vigente.
       applyWaveState(data.wave, false);
@@ -1407,7 +1499,7 @@ socket.on('roomSnapshot', data => {
 socket.on('gameStarted', () => {
   gameStarted = true;
   lobby.style.display = 'none';
-  document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
+  document.getElementById('overlay').querySelector('.go').textContent = touchMode ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
   msg('¡BATTLE ROYALE INICIADO!', 2200);
   // Evita que el anfitrión avance dos veces por el clic y el evento del servidor.
   if(isRoomHost && wave === 0) setTimeout(nextWave, 800);
@@ -1431,12 +1523,19 @@ document.getElementById('overlay').addEventListener('click', () => {
       if(res && !res.ok) msg(res.error || 'No se pudo iniciar la partida', 2500);
     });
   }
-  renderer.domElement.requestPointerLock();
+  if(touchMode){
+    enableTouchControls();
+    document.getElementById('overlay').style.display='none';
+    if(AC.state==='suspended') AC.resume();
+  } else {
+    renderer.domElement.requestPointerLock();
+  }
 });
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   if(!locked) mouseFiring = false;
+  if(touchControlsActive) return;
   if(!gameOver) document.getElementById('overlay').style.display = locked ? 'none' : 'flex';
   if(!locked && gameStarted && !gameOver) msg('PAUSA - clic para continuar', 999999);
 });
@@ -1473,13 +1572,15 @@ function loop(){
   const promptEl = document.getElementById('pickupPrompt');
   if(nearPickup && !gameOver){
     promptEl.style.display = 'block';
+    document.getElementById('pickupBtn').style.display = touchControlsActive ? 'block' : 'none';
     promptEl.textContent = 'Presiona [E] para recoger ' + WEAPONS[nearPickup.weaponId].name;
   } else {
     promptEl.style.display = 'none';
+    document.getElementById('pickupBtn').style.display = 'none';
   }
 
-  if(!gameOver && document.pointerLockElement === renderer.domElement){
-    const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
+  if(!gameOver && (document.pointerLockElement === renderer.domElement || touchControlsActive)){
+    const sprint = keys['ShiftLeft'] || keys['ShiftRight'] || touchSprint;
     const sp = player.speed * (sprint ? 1.65 : 1);
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const r = new THREE.Vector3(-f.z, 0, f.x);
@@ -1488,6 +1589,7 @@ function loop(){
     if(keys['KeyS']) dir.sub(f);
     if(keys['KeyD']) dir.add(r);
     if(keys['KeyA']) dir.sub(r);
+    if(touchControlsActive){ dir.addScaledVector(f, -touchMoveY); dir.addScaledVector(r, touchMoveX); }
     if(dir.lengthSq() > 0) dir.normalize().multiplyScalar(sp * dt);
 
     const feetY = player.pos.y - 1.7;
@@ -1496,7 +1598,7 @@ function loop(){
     if(!collide(player.pos.x, nz, feetY)) player.pos.z = Math.max(-SIZE + 2, Math.min(SIZE - 2, nz));
 
     const floorY = getFloorHeightAt(player.pos.x, player.pos.z, player.pos.y - 1.7);
-    if(keys['Space'] && player.onGround){ player.vel.y = 6.8; player.onGround = false; }
+    if((keys['Space'] || touchJump) && player.onGround){ player.vel.y = 6.8; player.onGround = false; }
     player.vel.y -= 18 * dt;
     player.pos.y += player.vel.y * dt;
 
@@ -1508,7 +1610,7 @@ function loop(){
       player.onGround = false;
     }
 
-    if(mouseFiring || keys['KeyF']) shoot();
+    if(mouseFiring || keys['KeyF'] || touchFiring) shoot();
 
     gun.position.z += (-0.48 - gun.position.z) * dt * 12;
     if(!reloading) gun.rotation.x += (0 - gun.rotation.x) * dt * 12;
