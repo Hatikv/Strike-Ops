@@ -1,0 +1,33 @@
+STRIKE OPS - MULTIJUGADOR (base online)
+=======================================
+
+REQUISITOS
+- Node.js 18 o superior.
+- Conexión a internet para descargar dependencias y cargar Three.js desde CDN.
+
+INSTALACIÓN
+1. Descomprime el ZIP en una carpeta.
+2. Abre una terminal dentro de esa carpeta.
+3. Ejecuta: npm install
+4. Ejecuta: npm start
+5. Abre: http://localhost:3000
+
+CÓMO JUGAR EN RED LOCAL
+- Todos los jugadores deben estar en la misma red o poder alcanzar el servidor.
+- El anfitrión abre la web, escribe su nombre y pulsa CREAR PARTIDA.
+- Comparte el código de sala.
+- Los demás escriben el código y pulsan UNIRSE A PARTIDA.
+- El anfitrión pulsa INICIAR PARTIDA y todos hacen clic para capturar el mouse.
+
+PARA JUGAR POR INTERNET
+El servidor debe estar publicado en un hosting/VPS que permita Node.js y WebSockets.
+Los demás jugadores deben entrar usando la URL pública del servidor. Para producción
+se recomienda configurar HTTPS/WSS y limitar CORS al dominio del juego.
+
+IMPORTANTE SOBRE ESTA VERSIÓN
+Esta entrega agrega salas, códigos, límite de 8 jugadores, presencia y sincronización
+de posición/rotación de los jugadores. El combate, las oleadas, los enemigos, la vida
+y la munición siguen ejecutándose localmente en cada navegador: todavía no hay una
+simulación autoritativa compartida de enemigos ni daño compartido entre compañeros.
+Es una primera capa multijugador funcional para probar conexiones y presencia; el
+siguiente paso es centralizar oleadas, enemigos, daño, puntuaciones y reapariciones.
