@@ -732,7 +732,6 @@ const player = { pos: new THREE.Vector3(0, 1.7, 0), vel: new THREE.Vector3(), ya
 const keys = {};
 let mouseFiring = false;
 let fireCooldown = 0;
-const touchMode = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 let touchControlsActive = false;
 let touchMoveX = 0, touchMoveY = 0, touchFiring = false, touchJump = false, touchSprint = false;
 const mobileControls = document.getElementById('mobileControls');
@@ -1419,7 +1418,7 @@ socket.on('connect_error', () => setNetStatus('No se pudo conectar. Comprueba qu
 function enterRoom(code, host){
   roomCode = code; isRoomHost = host;
   document.getElementById('roomInfo').textContent = 'SALA: ' + roomCode + ' · BATTLE ROYALE';
-  document.getElementById('overlay').querySelector('.go').textContent = host ? (touchMode ? 'TOCAR PARA INICIAR' : 'INICIAR PARTIDA') : 'ESPERAR AL ANFITRIÓN';
+  document.getElementById('overlay').querySelector('.go').textContent = host ? 'INICIAR PARTIDA' : 'ESPERAR AL ANFITRIÓN';
   lobby.style.display = 'none';
   document.getElementById('overlay').style.display = 'flex';
   msg('Sala ' + roomCode + ' lista. ¡Esperando al escuadrón!', 3000);
@@ -1489,7 +1488,7 @@ socket.on('roomSnapshot', data => {
   if(data.started){
     gameStarted = true;
     lobby.style.display = 'none';
-    document.getElementById('overlay').querySelector('.go').textContent = touchMode ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
+    document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
     if(Number(data.wave) > 0 && wave === 0){
       applyWaveState(data.wave, false);
       msg('TE UNISTE A LA OLEADA ' + data.wave, 2500);
@@ -1500,7 +1499,7 @@ socket.on('roomSnapshot', data => {
 socket.on('gameStarted', () => {
   gameStarted = true;
   lobby.style.display = 'none';
-  document.getElementById('overlay').querySelector('.go').textContent = touchMode ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
+  document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
   msg('¡BATTLE ROYALE INICIADO!', 2200);
 });
 
@@ -1578,29 +1577,60 @@ socket.on('playerEliminated', ({ victimId, victimName, killerName }) => {
   msg(killerName ? `${killerName} eliminó a ${victimName}` : `${victimName} fue eliminado`, 2200);
 });
 
-document.getElementById('overlay').addEventListener('click', () => {
+function requestGamePointerLock(){
+  const el = renderer.domElement;
+  if(!el || !el.requestPointerLock) return;
+  try {
+    const res = el.requestPointerLock();
+    if(res && typeof res.catch === 'function'){
+      res.catch(() => {
+        msg('El navegador bloqueó el cursor. Abrí el juego en una pestaña nueva.', 3500);
+      });
+    }
+  } catch (err) {
+    msg('No se pudo bloquear el cursor en este entorno.', 3500);
+  }
+}
+
+renderer.domElement.addEventListener('click', () => {
+  if(!gameStarted || gameOver || touchControlsActive) return;
+  if(document.pointerLockElement !== renderer.domElement){
+    requestGamePointerLock();
+  }
+});
+
+document.getElementById('overlay').addEventListener('click', (e) => {
   if(!roomCode || gameOver) return;
+  if(AC.state === 'suspended') AC.resume();
+
   if(!gameStarted){
-    if(!isRoomHost){ msg('Esperando a que el creador inicie...', 1800); return; }
+    if(!isRoomHost){
+      msg('Esperando a que el creador inicie...', 1800);
+      return;
+    }
     socket.emit('startGame', res => {
       if(res && !res.ok) msg(res.error || 'No se pudo iniciar la partida', 2500);
     });
   }
-  if(touchMode){
+
+  if(e.pointerType === 'touch'){
     enableTouchControls();
-    document.getElementById('overlay').style.display='none';
-    if(AC.state==='suspended') AC.resume();
-  } else {
-    renderer.domElement.requestPointerLock();
+    document.getElementById('overlay').style.display = 'none';
+    return;
   }
+
+  document.getElementById('overlay').style.display = 'none';
+  requestGamePointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   if(!locked) mouseFiring = false;
   if(touchControlsActive) return;
-  if(!gameOver) document.getElementById('overlay').style.display = locked ? 'none' : 'flex';
-  if(!locked && gameStarted && !gameOver) msg('PAUSA - clic para continuar', 999999);
+  if(!gameOver && gameStarted){
+    document.getElementById('overlay').style.display = locked ? 'none' : 'flex';
+    if(!locked) msg('PAUSA - clic para bloquear el cursor y continuar', 999999);
+  }
 });
 
 document.addEventListener('pointerlockerror', () => {
@@ -1608,7 +1638,7 @@ document.addEventListener('pointerlockerror', () => {
 });
 
 function die(){
-  document.exitPointerLock();
+  if(document.exitPointerLock) document.exitPointerLock();
   document.getElementById('overlay').style.display = 'flex';
   document.getElementById('overlay').innerHTML =
     '<h1>HAS CAÍDO</h1><p style="font-size:22px;color:#fff">Puntos finales: <b style="color:#ffd24a">' + score +
