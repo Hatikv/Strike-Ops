@@ -1396,8 +1396,10 @@ addEventListener('blur', () => {
 });
 addEventListener('mousemove', e => {
   if(document.pointerLockElement !== renderer.domElement) return;
-  player.yaw -= e.movementX * 0.0022;
-  player.pitch -= e.movementY * 0.0022;
+  const dx = Math.max(-120, Math.min(120, e.movementX || 0));
+  const dy = Math.max(-120, Math.min(120, e.movementY || 0));
+  player.yaw -= dx * 0.0022;
+  player.pitch -= dy * 0.0022;
   player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
 });
 
@@ -1601,6 +1603,10 @@ document.addEventListener('pointerlockchange', () => {
   if(!locked && gameStarted && !gameOver) msg('PAUSA - clic para continuar', 999999);
 });
 
+document.addEventListener('pointerlockerror', () => {
+  msg('No se pudo bloquear el cursor. Probá abrir el juego en una pestaña nueva.', 3500);
+});
+
 function die(){
   document.exitPointerLock();
   document.getElementById('overlay').style.display = 'flex';
@@ -1705,7 +1711,6 @@ function loop(){
       const e = enemies[i];
       e.t += dt;
 
-      // Interpolación suave hacia la posición autoritativa del servidor
       const lerpFactor = Math.min(1, dt * 10);
       const nextX = e.body.position.x + (e.targetX - e.body.position.x) * lerpFactor;
       const nextZ = e.body.position.z + (e.targetZ - e.body.position.z) * lerpFactor;
