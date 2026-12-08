@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>STRIKE OPS - Battle Royale & Cooperativo HD</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -119,7 +120,8 @@
   #netStatus { color:#ffd24a; font-size:13px; }
 
   #mobileControls { display:none; position:fixed; inset:0; z-index:15; pointer-events:none; touch-action:none; }
-  #lookZone { position:absolute; right:0; top:18%; width:58%; height:55%; pointer-events:auto; touch-action:none; }
+  #mobileControls.active { display:block; }
+  #lookZone { position:absolute; right:0; top:14%; width:62%; height:62%; pointer-events:auto; touch-action:none; }
   #joystick { position:absolute; left:22px; bottom:28px; width:132px; height:132px; border:2px solid rgba(255,255,255,.42); border-radius:50%; background:rgba(10,18,28,.28); pointer-events:auto; touch-action:none; }
   #stick { position:absolute; left:39px; top:39px; width:50px; height:50px; border-radius:50%; background:rgba(255,210,74,.78); border:2px solid rgba(255,255,255,.8); box-shadow:0 3px 12px #0008; }
   .touchBtn { position:absolute; pointer-events:auto; touch-action:none; border:1px solid rgba(255,255,255,.65); color:#fff; background:rgba(12,20,30,.72); border-radius:50%; font-weight:800; text-shadow:0 1px 3px #000; box-shadow:0 3px 12px #0008; user-select:none; }
@@ -727,23 +729,41 @@ for(let i = 0; i < 120; i++){
   else spawnRockProp(x, z, 1.3 + seededRand() * 0.9);
 }
 
-// ============ JUGADOR Y ARMAS ============
+// ============ JUGADOR, CONTROLES TÁCTILES Y MOUSE ============
 const player = { pos: new THREE.Vector3(0, 1.7, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, speed: 7.5, onGround: true };
 const keys = {};
 let mouseFiring = false;
+let mouseDragLook = false;
+let lastMouseX = 0, lastMouseY = 0;
 let fireCooldown = 0;
+
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (('ontouchstart' in window) && window.innerWidth <= 900);
 let touchControlsActive = false;
 let touchMoveX = 0, touchMoveY = 0, touchFiring = false, touchJump = false, touchSprint = false;
 const mobileControls = document.getElementById('mobileControls');
-function setTouchButton(id, down, action){
-  const el = document.getElementById(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); action(true); });
-  const end = e => { e.preventDefault(); action(false); };
-  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', () => action(false));
+
+function enableTouchControls(){
+  touchControlsActive = true;
+  mobileControls.classList.add('active');
 }
-setTouchButton('fireBtn', false, v => touchFiring = v);
-setTouchButton('jumpBtn', false, v => touchJump = v);
-setTouchButton('sprintBtn', false, v => touchSprint = v);
+
+function setTouchButton(id, action){
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    action(true);
+  });
+  const end = e => { e.preventDefault(); action(false); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', () => action(false));
+}
+setTouchButton('fireBtn', v => touchFiring = v);
+setTouchButton('jumpBtn', v => touchJump = v);
+setTouchButton('sprintBtn', v => touchSprint = v);
 document.getElementById('reloadBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); reload(); });
 document.getElementById('pickupBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tryPickupWeapon(); });
 
@@ -764,15 +784,31 @@ joystick.addEventListener('pointerup',endJoy); joystick.addEventListener('pointe
 
 const lookZone = document.getElementById('lookZone');
 let lookPointer = null, lastLookX = 0, lastLookY = 0;
-lookZone.addEventListener('pointerdown', e => { if(!touchControlsActive) return; e.preventDefault(); lookPointer=e.pointerId; lastLookX=e.clientX; lastLookY=e.clientY; lookZone.setPointerCapture(e.pointerId); });
-lookZone.addEventListener('pointermove', e => {
-  if(e.pointerId!==lookPointer) return; e.preventDefault();
-  player.yaw -= (e.clientX-lastLookX)*0.0042; player.pitch -= (e.clientY-lastLookY)*0.0042;
-  player.pitch=Math.max(-1.4,Math.min(1.4,player.pitch)); lastLookX=e.clientX; lastLookY=e.clientY;
+lookZone.addEventListener('pointerdown', e => {
+  if(!touchControlsActive) return;
+  e.preventDefault();
+  lookPointer = e.pointerId;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+  lookZone.setPointerCapture(e.pointerId);
 });
-function endLook(e){ if(e.pointerId===lookPointer) lookPointer=null; }
-lookZone.addEventListener('pointerup',endLook); lookZone.addEventListener('pointercancel',endLook);
-function enableTouchControls(){ touchControlsActive=true; mobileControls.classList.add('active'); }
+lookZone.addEventListener('pointermove', e => {
+  if(e.pointerId !== lookPointer) return;
+  e.preventDefault();
+  player.yaw -= (e.clientX - lastLookX) * 0.0045;
+  player.pitch -= (e.clientY - lastLookY) * 0.0045;
+  player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+});
+function endLook(e){ if(e.pointerId === lookPointer) lookPointer = null; }
+lookZone.addEventListener('pointerup', endLook);
+lookZone.addEventListener('pointercancel', endLook);
+
+// Si el usuario toca la pantalla en cualquier momento en el overlay o HUD, activa controles táctiles
+document.addEventListener('touchstart', () => {
+  if(!touchControlsActive) enableTouchControls();
+}, { passive: true });
 
 const WEAPONS = {
   rifle: { id: 'rifle', name: 'M4A1 TACTICAL · 5.56MM', magSize: 30, reserveMax: 150, fireRate: 0.11, damage: 34, pellets: 1, spread: 0.006, color: 0x9c8466, sound: () => sfx.shootRifle() },
@@ -1387,19 +1423,51 @@ addEventListener('keydown', e => {
   if(e.code === 'KeyE') tryPickupWeapon();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('mousedown', e => { if(e.button === 0) mouseFiring = true; });
-addEventListener('mouseup', e => { if(e.button === 0) mouseFiring = false; });
+
+renderer.domElement.addEventListener('mousedown', e => {
+  if(touchControlsActive || gameOver) return;
+  if(e.button === 0){
+    mouseFiring = true;
+    if(document.pointerLockElement !== renderer.domElement){
+      mouseDragLook = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    }
+  } else if(e.button === 2){
+    mouseDragLook = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
+});
+
+addEventListener('mouseup', e => {
+  if(e.button === 0) mouseFiring = false;
+  mouseDragLook = false;
+});
+
 addEventListener('blur', () => {
   mouseFiring = false;
+  mouseDragLook = false;
   for(const k in keys) keys[k] = false;
 });
+
 addEventListener('mousemove', e => {
-  if(document.pointerLockElement !== renderer.domElement) return;
-  const dx = Math.max(-120, Math.min(120, e.movementX || 0));
-  const dy = Math.max(-120, Math.min(120, e.movementY || 0));
-  player.yaw -= dx * 0.0022;
-  player.pitch -= dy * 0.0022;
-  player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+  if(touchControlsActive || gameOver) return;
+  if(document.pointerLockElement === renderer.domElement){
+    const dx = Math.max(-120, Math.min(120, e.movementX || 0));
+    const dy = Math.max(-120, Math.min(120, e.movementY || 0));
+    player.yaw -= dx * 0.0022;
+    player.pitch -= dy * 0.0022;
+    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+  } else if(mouseDragLook && gameStarted){
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    player.yaw -= dx * 0.0035;
+    player.pitch -= dy * 0.0035;
+    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+  }
 });
 
 const socket = io();
@@ -1418,7 +1486,7 @@ socket.on('connect_error', () => setNetStatus('No se pudo conectar. Comprueba qu
 function enterRoom(code, host){
   roomCode = code; isRoomHost = host;
   document.getElementById('roomInfo').textContent = 'SALA: ' + roomCode + ' · BATTLE ROYALE';
-  document.getElementById('overlay').querySelector('.go').textContent = host ? 'INICIAR PARTIDA' : 'ESPERAR AL ANFITRIÓN';
+  document.getElementById('overlay').querySelector('.go').textContent = host ? (isMobileDevice ? 'TOCAR PARA INICIAR' : 'INICIAR PARTIDA') : 'ESPERAR AL ANFITRIÓN';
   lobby.style.display = 'none';
   document.getElementById('overlay').style.display = 'flex';
   msg('Sala ' + roomCode + ' lista. ¡Esperando al escuadrón!', 3000);
@@ -1488,7 +1556,7 @@ socket.on('roomSnapshot', data => {
   if(data.started){
     gameStarted = true;
     lobby.style.display = 'none';
-    document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
+    document.getElementById('overlay').querySelector('.go').textContent = isMobileDevice ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
     if(Number(data.wave) > 0 && wave === 0){
       applyWaveState(data.wave, false);
       msg('TE UNISTE A LA OLEADA ' + data.wave, 2500);
@@ -1499,7 +1567,7 @@ socket.on('roomSnapshot', data => {
 socket.on('gameStarted', () => {
   gameStarted = true;
   lobby.style.display = 'none';
-  document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
+  document.getElementById('overlay').querySelector('.go').textContent = isMobileDevice ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
   msg('¡BATTLE ROYALE INICIADO!', 2200);
 });
 
@@ -1584,11 +1652,11 @@ function requestGamePointerLock(){
     const res = el.requestPointerLock();
     if(res && typeof res.catch === 'function'){
       res.catch(() => {
-        msg('El navegador bloqueó el cursor. Abrí el juego en una pestaña nueva.', 3500);
+        msg('Cursor libre: arrastrá con clic izquierdo para girar la mira.', 3200);
       });
     }
   } catch (err) {
-    msg('No se pudo bloquear el cursor en este entorno.', 3500);
+    msg('Cursor libre: arrastrá con clic izquierdo para girar la mira.', 3200);
   }
 }
 
@@ -1613,28 +1681,29 @@ document.getElementById('overlay').addEventListener('click', (e) => {
     });
   }
 
-  if(e.pointerType === 'touch'){
+  // Teléfonos / Tablets: activar controles táctiles y ocultar overlay
+  if(isMobileDevice || e.pointerType === 'touch' || touchControlsActive){
     enableTouchControls();
     document.getElementById('overlay').style.display = 'none';
     return;
   }
 
+  // PC con mouse: ocultar overlay y pedir Pointer Lock
   document.getElementById('overlay').style.display = 'none';
   requestGamePointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
-  if(!locked) mouseFiring = false;
-  if(touchControlsActive) return;
+  if(!locked){
+    mouseFiring = false;
+    mouseDragLook = false;
+  }
+  if(touchControlsActive || isMobileDevice) return;
   if(!gameOver && gameStarted){
     document.getElementById('overlay').style.display = locked ? 'none' : 'flex';
     if(!locked) msg('PAUSA - clic para bloquear el cursor y continuar', 999999);
   }
-});
-
-document.addEventListener('pointerlockerror', () => {
-  msg('No se pudo bloquear el cursor. Probá abrir el juego en una pestaña nueva.', 3500);
 });
 
 function die(){
@@ -1670,13 +1739,21 @@ function loop(){
   if(nearPickup && !gameOver){
     promptEl.style.display = 'block';
     document.getElementById('pickupBtn').style.display = touchControlsActive ? 'block' : 'none';
-    promptEl.textContent = 'Presiona [E] para recoger ' + WEAPONS[nearPickup.weaponId].name;
+    promptEl.textContent = touchControlsActive
+      ? ('Toca TOMAR para ' + WEAPONS[nearPickup.weaponId].name)
+      : ('Presiona [E] para recoger ' + WEAPONS[nearPickup.weaponId].name);
   } else {
     promptEl.style.display = 'none';
     document.getElementById('pickupBtn').style.display = 'none';
   }
 
-  if(!gameOver && (document.pointerLockElement === renderer.domElement || touchControlsActive)){
+  const canControl = !gameOver && gameStarted && (
+    document.pointerLockElement === renderer.domElement ||
+    touchControlsActive ||
+    document.getElementById('overlay').style.display === 'none'
+  );
+
+  if(canControl){
     const sprint = keys['ShiftLeft'] || keys['ShiftRight'] || touchSprint;
     const sp = player.speed * (sprint ? 1.65 : 1);
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
