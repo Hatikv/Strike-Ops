@@ -805,7 +805,6 @@ function endLook(e){ if(e.pointerId === lookPointer) lookPointer = null; }
 lookZone.addEventListener('pointerup', endLook);
 lookZone.addEventListener('pointercancel', endLook);
 
-// Si el usuario toca la pantalla en cualquier momento en el overlay o HUD, activa controles táctiles
 document.addEventListener('touchstart', () => {
   if(!touchControlsActive) enableTouchControls();
 }, { passive: true });
@@ -820,6 +819,8 @@ const WEAPONS = {
 let currentWeaponId = 'rifle';
 let mag = WEAPONS.rifle.magSize, magSize = WEAPONS.rifle.magSize, reserve = 120, reloading = false, gameOver = false;
 let wave = 0, score = 0, toSpawn = 0, spawnTimer = 0;
+let serverControlsBots = false;
+let botFallbackTimer = 0;
 let msgTimer;
 
 function updateHUD(){
@@ -973,7 +974,7 @@ function tryPickupWeapon(){
   }
 }
 
-// ============ MUNICIÓN, DISPARO Y BOTS SINCRONIZADOS ============
+// ============ MUNICIÓN, DISPARO Y BOTS ============
 function reload(){
   if(reloading || mag === magSize || reserve === 0) return;
   reloading = true; sfx.reload();
@@ -1029,7 +1030,7 @@ function spawnImpactParticles(point, sparkOnly = false){
   }
 }
 
-function createBotMesh(botId){
+function createBotMesh(botId, isLocal = false){
   const g = new THREE.Group();
   const shirtColor = shirtPalette[Math.floor(Math.random() * shirtPalette.length)];
   const shirtMat = new THREE.MeshStandardMaterial({
@@ -1079,14 +1080,22 @@ function createBotMesh(botId){
   const handR = new THREE.Mesh(handGeo, humanSkinMat); handR.position.y = -0.56;
   armR.add(sleeveR, handR);
 
-  g.add(legL, legR, hips, torso, neck, head, hair, eyeL, eyeR, armL, armR);
-  g.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  // Hitbox invisible más amplia y confiable para disparos
+  const hitBox = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.45, 1.95, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitBox.position.y = 0.98;
+
+  g.add(legL, legR, hips, torso, neck, head, hair, eyeL, eyeR, armL, armR, hitBox);
+  g.traverse(o => { if(o.isMesh && o !== hitBox){ o.castShadow = true; o.receiveShadow = true; } });
 
   const bot = {
     id: botId,
+    isLocal,
     body: g,
     hp: 100,
-    speed: 3.1,
+    speed: 3.2 + Math.random() * 0.8,
     attackCd: 0,
     t: Math.random() * 10,
     targetX: 0,
@@ -1098,12 +1107,61 @@ function createBotMesh(botId){
   return bot;
 }
 
+let localBotSeq = 1;
+function spawnLocalBot(){
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 28 + Math.random() * 75;
+  const sx = Math.max(-SIZE + 12, Math.min(SIZE - 12, player.pos.x + Math.cos(angle) * dist));
+  const sz = Math.max(-SIZE + 12, Math.min(SIZE - 12, player.pos.z + Math.sin(angle) * dist));
+  const bot = createBotMesh('local_' + (localBotSeq++), true);
+  bot.hp = 85 + wave * 10;
+  bot.body.position.set(sx, 0, sz);
+  bot.targetX = sx;
+  bot.targetZ = sz;
+  enemies.push(bot);
+  scene.add(bot.body);
+}
+
+function killBotLocally(b){
+  const idx = enemies.indexOf(b);
+  if(idx === -1) return;
+  spawnImpactParticles(b.body.position.clone().add(new THREE.Vector3(0, 1.2, 0)), false);
+  scene.remove(b.body);
+  enemies.splice(idx, 1);
+  sfx.die();
+  score += 100;
+  updateHUD();
+  if(!serverControlsBots && enemies.length === 0 && toSpawn <= 0 && gameStarted && !gameOver){
+    setTimeout(() => {
+      if(!serverControlsBots && enemies.length === 0 && gameStarted && !gameOver){
+        startLocalWave(wave + 1);
+      }
+    }, 1800);
+  }
+}
+
+function startLocalWave(wNum){
+  wave = Math.max(1, wNum);
+  document.getElementById('wave').textContent = 'OLEADA ' + wave;
+  msg('OLEADA ' + wave + ' · HOSTILES DETECTADOS', 2000);
+  sfx.wave();
+  toSpawn = 4 + wave * 2;
+  spawnTimer = 0.2;
+}
+
 function damageEnemy(e, dmg, point){
+  if(!e || e.hp <= 0) return;
   sfx.hit();
   triggerHitmarker();
   spawnImpactParticles(point, false);
-  if(socket.connected && roomCode && e.id){
+
+  // Aplicar daño inmediato para que siempre mueran al dispararles
+  e.hp -= dmg;
+  if(socket.connected && roomCode && e.id && !e.isLocal){
     socket.emit('botDamage', { botId: e.id, damage: dmg });
+  }
+  if(e.hp <= 0){
+    killBotLocally(e);
   }
 }
 
@@ -1279,7 +1337,7 @@ function updateBattleRoyaleZone(dt){
   document.getElementById('zoneHud').innerHTML =
     (outsideZone ? '<span style="color:#ff5252">FUERA DE ZONA</span>' : 'ZONA · FASE ' + zone.phase) +
     ' · <span id="zoneTimer">' + Math.max(0, Math.ceil(zone.phaseTimer)) + 's</span>';
-  document.getElementById('aliveCount').textContent = Math.max(0, enemies.length);
+  document.getElementById('aliveCount').textContent = Math.max(0, enemies.length + Math.max(0, toSpawn));
 }
 
 // ============ MINIMAPA CUADRADO EN TIEMPO REAL ============
@@ -1327,6 +1385,16 @@ function drawMinimap(){
     minimapCtx.fillStyle = p.weaponId === 'sniper' ? '#c084fc' : (p.weaponId === 'shotgun' ? '#f87171' : '#38bdf8');
     minimapCtx.beginPath();
     minimapCtx.arc(px, py, 2.5, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Bots visibles en el radar
+  for(const e of enemies){
+    const ex = cx + (e.body.position.x - player.pos.x) * scale;
+    const ey = cy + (e.body.position.z - player.pos.z) * scale;
+    minimapCtx.fillStyle = '#fb923c';
+    minimapCtx.beginPath();
+    minimapCtx.arc(ex, ey, 3, 0, Math.PI * 2);
     minimapCtx.fill();
   }
 
@@ -1568,6 +1636,7 @@ socket.on('gameStarted', () => {
   gameStarted = true;
   lobby.style.display = 'none';
   document.getElementById('overlay').querySelector('.go').textContent = isMobileDevice ? 'TOCAR PARA JUGAR' : 'CONTINUAR';
+  botFallbackTimer = 1.2;
   msg('¡BATTLE ROYALE INICIADO!', 2200);
 });
 
@@ -1584,13 +1653,21 @@ socket.on('hostChanged', newHostId => {
 
 socket.on('botsSync', serverBots => {
   if(!Array.isArray(serverBots)) return;
-  const seenIds = new Set();
+  serverControlsBots = true;
+  // Limpiar bots locales si el servidor toma el control
+  for(let i = enemies.length - 1; i >= 0; i--){
+    if(enemies[i].isLocal){
+      scene.remove(enemies[i].body);
+      enemies.splice(i, 1);
+    }
+  }
 
+  const seenIds = new Set();
   for(const sb of serverBots){
     seenIds.add(sb.id);
     let b = enemies.find(item => item.id === sb.id);
     if(!b){
-      b = createBotMesh(sb.id);
+      b = createBotMesh(sb.id, false);
       b.body.position.set(sb.x, sb.y || 0, sb.z);
       enemies.push(b);
       scene.add(b.body);
@@ -1602,7 +1679,7 @@ socket.on('botsSync', serverBots => {
   }
 
   for(let i = enemies.length - 1; i >= 0; i--){
-    if(!seenIds.has(enemies[i].id)){
+    if(!enemies[i].isLocal && !seenIds.has(enemies[i].id)){
       scene.remove(enemies[i].body);
       enemies.splice(i, 1);
     }
@@ -1681,14 +1758,12 @@ document.getElementById('overlay').addEventListener('click', (e) => {
     });
   }
 
-  // Teléfonos / Tablets: activar controles táctiles y ocultar overlay
   if(isMobileDevice || e.pointerType === 'touch' || touchControlsActive){
     enableTouchControls();
     document.getElementById('overlay').style.display = 'none';
     return;
   }
 
-  // PC con mouse: ocultar overlay y pedir Pointer Lock
   document.getElementById('overlay').style.display = 'none';
   requestGamePointerLock();
 });
@@ -1725,6 +1800,22 @@ function loop(){
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   if(fireCooldown > 0) fireCooldown -= dt;
+
+  // Activar oleadas locales de bots si el servidor no envió botsSync tras iniciar
+  if(gameStarted && !gameOver && !serverControlsBots && enemies.length === 0 && toSpawn <= 0){
+    botFallbackTimer -= dt;
+    if(botFallbackTimer <= 0){
+      startLocalWave(wave > 0 ? wave : 1);
+    }
+  }
+  if(!serverControlsBots && toSpawn > 0 && gameStarted && !gameOver){
+    spawnTimer -= dt;
+    if(spawnTimer <= 0){
+      spawnLocalBot();
+      toSpawn--;
+      spawnTimer = 0.7;
+    }
+  }
 
   let nearPickup = null;
   for(const p of groundPickups){
@@ -1818,9 +1909,25 @@ function loop(){
       const e = enemies[i];
       e.t += dt;
 
-      const lerpFactor = Math.min(1, dt * 10);
-      const nextX = e.body.position.x + (e.targetX - e.body.position.x) * lerpFactor;
-      const nextZ = e.body.position.z + (e.targetZ - e.body.position.z) * lerpFactor;
+      const dx = player.pos.x - e.body.position.x;
+      const dz = player.pos.z - e.body.position.z;
+      const dist = Math.hypot(dx, dz);
+
+      let nextX = e.body.position.x;
+      let nextZ = e.body.position.z;
+
+      if(e.isLocal){
+        if(dist > 1.4){
+          const step = e.speed * dt;
+          nextX += (dx / dist) * step;
+          nextZ += (dz / dist) * step;
+        }
+      } else {
+        const lerpFactor = Math.min(1, dt * 10);
+        nextX += (e.targetX - e.body.position.x) * lerpFactor;
+        nextZ += (e.targetZ - e.body.position.z) * lerpFactor;
+      }
+
       const movedDist = Math.hypot(nextX - e.body.position.x, nextZ - e.body.position.z);
 
       if(!collide(nextX, e.body.position.z, e.body.position.y)) e.body.position.x = nextX;
@@ -1829,9 +1936,6 @@ function loop(){
       const targetEnemyY = getFloorHeightAt(e.body.position.x, e.body.position.z, e.body.position.y);
       e.body.position.y += (targetEnemyY - e.body.position.y) * Math.min(1, dt * 12);
 
-      const dx = player.pos.x - e.body.position.x;
-      const dz = player.pos.z - e.body.position.z;
-      const dist = Math.hypot(dx, dz);
       const playerFeetY = player.pos.y - 1.7;
       const verticalDiff = Math.abs(playerFeetY - e.body.position.y);
 
