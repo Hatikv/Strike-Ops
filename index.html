@@ -1057,12 +1057,32 @@ function damageEnemy(e, dmg, point){
   }
 }
 
-function nextWave(){
-  wave++; toSpawn = 5 + wave * 3; spawnTimer = 0;
+function applyWaveState(nextWaveNumber, announce = true){
+  const n = Number(nextWaveNumber);
+  if(!Number.isInteger(n) || n < 1) return;
+
+  // Los clientes que no son anfitrión reciben la oleada oficial.
+  // Se limpian sus bots locales para evitar que queden oleadas mezcladas.
+  if(!isRoomHost){
+    for(const e of enemies) scene.remove(e.body);
+    enemies.length = 0;
+  }
+
+  wave = n;
+  toSpawn = 5 + wave * 3;
+  spawnTimer = 0;
   document.getElementById('wave').textContent = 'OLEADA ' + wave;
-  msg('OLEADA ' + wave, 1800);
-  sfx.wave();
+  if(announce){ msg('OLEADA ' + wave, 1800); sfx.wave(); }
   updateHUD();
+}
+
+function nextWave(){
+  // Solo el anfitrión decide cuándo comienza la siguiente oleada.
+  if(!isRoomHost || !gameStarted) return;
+  applyWaveState(wave + 1, true);
+  if(socket.connected && roomCode){
+    socket.emit('waveUpdate', { wave });
+  }
 }
 
 // ============ ZONA SEGURA (BATTLE ROYALE) ============
@@ -1373,23 +1393,43 @@ socket.on('playerLeft', id => removeRemotePlayer(id));
 socket.on('playerMoved', p => updateRemotePlayer(p));
 socket.on('roomSnapshot', data => {
   (data.players || []).forEach(addRemotePlayer);
-  if(data.started){ gameStarted = true; lobby.style.display = 'none'; if(wave === 0) nextWave(); }
+  if(data.started){
+    gameStarted = true;
+    lobby.style.display = 'none';
+    document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
+    if(Number(data.wave) > 0 && wave === 0){
+      // Un jugador que llega tarde entra directamente a la oleada vigente.
+      applyWaveState(data.wave, false);
+      msg('TE UNISTE A LA OLEADA ' + data.wave, 2500);
+    }
+  }
 });
 socket.on('gameStarted', () => {
   gameStarted = true;
   lobby.style.display = 'none';
   document.getElementById('overlay').querySelector('.go').textContent = 'CONTINUAR';
   msg('¡BATTLE ROYALE INICIADO!', 2200);
-  if(wave === 0) setTimeout(nextWave, 800);
+  // Evita que el anfitrión avance dos veces por el clic y el evento del servidor.
+  if(isRoomHost && wave === 0) setTimeout(nextWave, 800);
+});
+socket.on('waveUpdate', data => {
+  if(isRoomHost) return;
+  if(data && Number(data.wave) > wave){
+    applyWaveState(data.wave, true);
+  }
+});
+socket.on('hostChanged', newHostId => {
+  isRoomHost = newHostId === socket.id;
+  if(isRoomHost) msg('AHORA ERES EL ANFITRIÓN', 2500);
 });
 
 document.getElementById('overlay').addEventListener('click', () => {
   if(!roomCode || gameOver) return;
   if(!gameStarted){
     if(!isRoomHost){ msg('Esperando a que el creador inicie...', 1800); return; }
-    socket.emit('startGame');
-    gameStarted = true;
-    if(wave === 0) setTimeout(nextWave, 800);
+    socket.emit('startGame', res => {
+      if(res && !res.ok) msg(res.error || 'No se pudo iniciar la partida', 2500);
+    });
   }
   renderer.domElement.requestPointerLock();
 });
@@ -1496,9 +1536,13 @@ function loop(){
         if(spawnTimer <= 0 && enemies.length < 18){
           spawnEnemy(); toSpawn--; spawnTimer = Math.max(0.35, 1.4 - wave * 0.1);
         }
-      } else if(enemies.length === 0 && wave > 0){
-        score += wave * 50; toSpawn = -1;
-        setTimeout(nextWave, 2500);
+      } else if(isRoomHost && enemies.length === 0 && wave > 0 && toSpawn === 0){
+        score += wave * 50;
+        toSpawn = -1;
+        // El anfitrión es el único que decide el avance de oleada.
+        setTimeout(() => {
+          if(gameStarted && isRoomHost && enemies.length === 0 && toSpawn === -1) nextWave();
+        }, 2500);
       }
     }
 
