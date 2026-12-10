@@ -307,32 +307,46 @@ function createProceduralTexture(type, baseColor, accentColor, repeatX = 1, repe
       }
     }
   } else if(type === 'houseFacade'){
-    const rows = 16, cols = 8;
-    const bh = 512 / rows, bw = 512 / cols;
-    for(let r = 0; r < rows; r++){
-      const offset = (r % 2) * (bw * 0.5);
-      for(let col = -1; col <= cols; col++){
-        const delta = (Math.random() - 0.5) * 30;
-        ctx.fillStyle = `rgba(${delta>0?255:15},${delta>0?245:15},${delta>0?220:20},${Math.abs(delta)/155})`;
-        ctx.fillRect(col * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
-        ctx.strokeStyle = 'rgba(18,20,24,0.34)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(col * bw + offset, r * bh, bw, bh);
-      }
+    // Revoque urbano envejecido: placas de hormigon, manchas, grietas y zonas descascaradas.
+    for(let i = 0; i < 95; i++){
+      const x = Math.random() * 512, y = Math.random() * 512;
+      const radius = 8 + Math.random() * 42;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(12,16,16,0.16)' : 'rgba(190,185,168,0.075)';
+      ctx.beginPath(); ctx.ellipse(x, y, radius, radius * (0.35 + Math.random() * 0.5), Math.random(), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(22,27,27,0.30)'; ctx.lineWidth = 3;
+    for(let y = 0; y <= 512; y += 128){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(512,y); ctx.stroke(); }
+    for(let x = 0; x <= 512; x += 128){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,512); ctx.stroke(); }
+    // Paneles de hormigon con variacion de tono y bordes gastados.
+    for(let row = 0; row < 4; row++) for(let col = 0; col < 4; col++){
+      const x = col * 128 + 4, y = row * 128 + 4;
+      const shade = Math.floor(75 + Math.random() * 38);
+      ctx.fillStyle = `rgba(${shade},${shade},${shade-5},0.10)`;
+      ctx.fillRect(x,y,120,120);
+      ctx.strokeStyle = 'rgba(8,12,13,0.17)'; ctx.lineWidth = 2; ctx.strokeRect(x,y,120,120);
+    }
+    // Grietas finas y desconchones.
+    for(let i = 0; i < 28; i++){
+      const x = Math.random() * 512, y = Math.random() * 512;
+      ctx.strokeStyle = 'rgba(20,22,21,0.38)'; ctx.lineWidth = 1 + Math.random() * 1.5;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x + (Math.random()-0.5)*18,y + 12 + Math.random()*38); ctx.lineTo(x + (Math.random()-0.5)*26,y + 22 + Math.random()*50); ctx.stroke();
+    }
+    for(let i = 0; i < 65; i++){
+      const x = Math.random()*512, y = Math.random()*512;
+      ctx.fillStyle = 'rgba(18,20,18,0.24)'; ctx.fillRect(x,y,3+Math.random()*13,2+Math.random()*7);
     }
     const winCols = [104, 256, 408];
     const winRows = [145, 330];
-    const glassWarm = opts.warmWindow || '#ffe294';
-    const glassCool = opts.coolWindow || '#365878';
+    const glassWarm = opts.warmWindow || '#b7a77d';
+    const glassCool = opts.coolWindow || '#263d4b';
     winRows.forEach((wy, rIdx) => {
       winCols.forEach((wx, cIdx) => {
-        ctx.fillStyle = '#1e242b';
-        ctx.fillRect(wx - 46, wy - 36, 92, 72);
-        ctx.fillStyle = ((rIdx + cIdx) % 2 === 0) ? glassWarm : glassCool;
-        ctx.fillRect(wx - 39, wy - 29, 78, 58);
-        ctx.fillStyle = '#1e242b';
-        ctx.fillRect(wx - 2, wy - 29, 4, 58);
-        ctx.fillRect(wx - 39, wy - 2, 78, 4);
+        ctx.fillStyle = '#171d20'; ctx.fillRect(wx - 48, wy - 38, 96, 76);
+        ctx.fillStyle = ((rIdx + cIdx) % 2 === 0) ? glassCool : glassWarm;
+        ctx.fillRect(wx - 40, wy - 30, 80, 60);
+        ctx.fillStyle = '#111719';
+        ctx.fillRect(wx - 2, wy - 30, 4, 60); ctx.fillRect(wx - 40, wy - 2, 80, 4);
+        ctx.fillStyle = 'rgba(210,220,218,0.10)'; ctx.fillRect(wx - 37, wy - 27, 32, 3);
       });
     });
   } else if(type === 'crate'){
@@ -359,6 +373,20 @@ function createProceduralTexture(type, baseColor, accentColor, repeatX = 1, repe
       ctx.beginPath();
       ctx.arc(Math.random() * 512, Math.random() * 512, 8 + Math.random() * 26, 0, Math.PI * 2);
       ctx.fill();
+    }
+  } else if(type === 'camouflage'){
+    const colors = ['#26352b','#46513a','#6b684c','#242b2b','#77745a','#394438'];
+    for(let i = 0; i < 260; i++){
+      const x = Math.random()*512, y = Math.random()*512;
+      const rx = 7 + Math.random()*25, ry = 4 + Math.random()*17;
+      ctx.fillStyle = colors[Math.floor(Math.random()*colors.length)];
+      ctx.beginPath(); ctx.ellipse(x,y,rx,ry,Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(8,12,9,0.22)'; ctx.lineWidth = 1;
+    for(let y=0;y<512;y+=7){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(512,y); ctx.stroke(); }
+    for(let i=0;i<9000;i++){
+      ctx.fillStyle = Math.random()>0.5 ? 'rgba(220,218,185,0.035)' : 'rgba(0,0,0,0.07)';
+      ctx.fillRect(Math.random()*512,Math.random()*512,1.2,1.2);
     }
   } else if(type === 'clothFabric'){
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
@@ -400,8 +428,8 @@ function createProceduralTexture(type, baseColor, accentColor, repeatX = 1, repe
 
 // ============ ESCENA ============
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb5c6);
-scene.fog = new THREE.FogExp2(0x9aa9ad, 0.0022);
+scene.background = new THREE.Color(0x788895);
+scene.fog = new THREE.FogExp2(0x858b8b, 0.0020);
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
 camera.rotation.order = 'YXZ';
@@ -426,9 +454,9 @@ sun.shadow.camera.left = -220; sun.shadow.camera.right = 220;
 sun.shadow.camera.top = 220; sun.shadow.camera.bottom = -220;
 scene.add(sun);
 
-// ============ MINI CIUDADES, CALLES, CASAS REALISTAS Y ESCALERAS ============
+// ============ ENTORNO URBANO MILITAR REALISTA (SOLO VISUAL) ============
 const SIZE = 380;
-const groundTex = createProceduralTexture('ground', '#9a8668', '#51483b', 72, 72);
+const groundTex = createProceduralTexture('ground', '#625f55', '#373a36', 72, 72);
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(SIZE * 2, SIZE * 2),
   new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.18, roughness: 0.92 })
@@ -437,7 +465,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const roadTex = createProceduralTexture('concrete', '#77736a', '#353632', 30, 2);
+const roadTex = createProceduralTexture('concrete', '#45494a', '#202629', 30, 2);
 const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.88 });
 const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, SIZE * 1.92), roadMat);
 roadNS.rotation.x = -Math.PI / 2;
@@ -451,13 +479,13 @@ roadEW.position.set(0, 0.02, 0);
 roadEW.receiveShadow = true;
 scene.add(roadEW);
 
-const wallTex = createProceduralTexture('brick', '#817d73', '#484740', 48, 3);
+const wallTex = createProceduralTexture('brick', '#686963', '#303431', 48, 3);
 const matWall = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 0.14, roughness: 0.85 });
-const matHouseTerracotta = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#8b8170', '#393a37', 3, 2), roughness: 0.9 });
-const matHouseBlue = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#727b78', '#343a39', 3, 2), roughness: 0.9 });
-const matHouseOlive = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#777765', '#393b32', 3, 2), roughness: 0.9 });
-const matHouseOchre = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#a08d70', '#51483a', 3, 2), roughness: 0.9 });
-const matRoof = new THREE.MeshStandardMaterial({ map: createProceduralTexture('concrete', '#3e454d', '#24292e', 2, 2), roughness: 0.85 });
+const matHouseTerracotta = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#77766e', '#292e2d', 3, 2), roughness: 0.9 });
+const matHouseBlue = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#626b68', '#252d2c', 3, 2), roughness: 0.9 });
+const matHouseOlive = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#62675c', '#292e28', 3, 2), roughness: 0.9 });
+const matHouseOchre = new THREE.MeshStandardMaterial({ map: createProceduralTexture('houseFacade', '#817d70', '#34332d', 3, 2), roughness: 0.9 });
+const matRoof = new THREE.MeshStandardMaterial({ map: createProceduralTexture('concrete', '#30383c', '#171d20', 2, 2), roughness: 0.85 });
 const matDoorFrame = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.5, metalness: 0.65 });
 const matTrim = new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 0.55, metalness: 0.45 });
 const matStairMetal = new THREE.MeshStandardMaterial({ color: 0x38414d, roughness: 0.42, metalness: 0.78 });
@@ -593,6 +621,25 @@ function box(x, z, w, h, d, mat, opts = {}){
     drain.position.set(w/2-0.24,h/2,d/2+0.07); group.add(drain);
     const awning = new THREE.Mesh(new THREE.BoxGeometry(2.15,0.12,0.72), shutterMat);
     awning.position.set(0,doorH+0.22,d/2+0.38); awning.rotation.x=-0.12; group.add(awning);
+    // Refuerzos de hormigon, marquesina metalica y cableado exterior: solo decoracion.
+    [-1,1].forEach(sign=>{
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.22,h,0.20), wornConcrete);
+      pilaster.position.set(sign*(w/2-0.16),h/2,d/2+0.06); group.add(pilaster);
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,h*0.82,6), facadeTrim);
+      cable.position.set(sign*(w/2-0.43),h*0.53,d/2+0.13); group.add(cable);
+    });
+    const canopyUnderside = new THREE.Mesh(new THREE.BoxGeometry(2.35,0.07,0.78), facadeTrim);
+    canopyUnderside.position.set(0,doorH+0.12,d/2+0.4); group.add(canopyUnderside);
+    const roofVent = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.48,0.62), facadeTrim);
+    roofVent.position.set(-w*0.24,roofTopY+0.58,d*0.22); group.add(roofVent);
+    for(let slat=0;slat<4;slat++){
+      const ventSlat = new THREE.Mesh(new THREE.BoxGeometry(0.76,0.035,0.66), matStairMetal);
+      ventSlat.position.set(-w*0.24,roofTopY+0.42+slat*0.09,d*0.22); group.add(ventSlat);
+    }
+    const antennaPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.035,1.65,8), facadeTrim);
+    antennaPole.position.set(w*0.34,roofTopY+0.92,-d*0.24); group.add(antennaPole);
+    const antennaCross = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.035,0.035), matStairMetal);
+    antennaCross.position.set(w*0.34,roofTopY+1.42,-d*0.24); group.add(antennaCross);
 
     group.add(
       backWall, leftWall, rightWall, frontLeft, frontRight, lintel,
@@ -1055,8 +1102,8 @@ const enemies = [];
 const particles = [];
 
 const skinTex = createProceduralTexture('humanSkin', '#d49b76', '#8c583a', 1, 1);
-const shirtTex = createProceduralTexture('clothFabric', '#3b4a59', '#222b34', 2, 2);
-const pantsTex = createProceduralTexture('clothFabric', '#2b3038', '#171a1f', 2, 2);
+const shirtTex = createProceduralTexture('camouflage', '#3b4937', '#202820', 2, 2);
+const pantsTex = createProceduralTexture('camouflage', '#343b30', '#171d19', 2, 2);
 
 const humanSkinMat = new THREE.MeshStandardMaterial({
   map: skinTex, bumpMap: skinTex, bumpScale: 0.015, roughness: 0.72, metalness: 0.02
@@ -1070,7 +1117,7 @@ const pantsMat = new THREE.MeshStandardMaterial({
 const bootMat = new THREE.MeshStandardMaterial({
   color: 0x18191c, roughness: 0.55, metalness: 0.2
 });
-const shirtPalette = [0x3b4d5e, 0x4d5943, 0x6b4c3b, 0x454952, 0x5c3d3d];
+const shirtPalette = [0x657052, 0x59634a, 0x77745a, 0x4c5548, 0x62675b];
 
 function spawnImpactParticles(point, sparkOnly = false){
   for(let i = 0; i < 10; i++){
@@ -1146,10 +1193,10 @@ function createBotMesh(botId, isLocal = false){
 
   g.add(legL, legR, hips, torso, neck, head, hair, eyeL, eyeR, armL, armR, hitBox);
 
-  // EQUIPO TACTICO DECORATIVO: solo geometria visible; no modifica hitbox, fisica ni animaciones.
-  const gearMat = new THREE.MeshStandardMaterial({ color: isLocal ? 0x454d43 : 0x4b5148, roughness: 0.96 });
+  // EQUIPO TACTICO DECORATIVO: camuflaje y protecciones visibles; no modifica hitbox, fisica ni animaciones.
+  const gearMat = new THREE.MeshStandardMaterial({ color: isLocal ? 0x515b43 : 0x424b3c, roughness: 0.96 });
   const darkGearMat = new THREE.MeshStandardMaterial({ color: 0x20272a, roughness: 0.82 });
-  const fabricMat = new THREE.MeshStandardMaterial({ map: pantsTex, color: isLocal ? 0x68705c : 0x59604d, roughness: 1 });
+  const fabricMat = new THREE.MeshStandardMaterial({ map: pantsTex, color: isLocal ? 0x626b4c : 0x525b43, roughness: 1 });
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.43, 0.19), gearMat);
   vest.position.set(0, 1.25, 0.015);
   vest.scale.set(1, 1, 1.05);
@@ -1187,6 +1234,21 @@ function createBotMesh(botId, isLocal = false){
   const lens = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.012), new THREE.MeshStandardMaterial({ color: 0x71858a, metalness: 0.35, roughness: 0.25 }));
   lens.position.set(0, 1.758, 0.192);
   g.add(helmet, helmetRim, goggles, lens);
+  // Pasamontañas y protección facial de aspecto militar moderno.
+  const faceCoverMat = new THREE.MeshStandardMaterial({ color: 0x30372f, roughness: 1 });
+  const faceCover = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.105, 0.055), faceCoverMat);
+  faceCover.position.set(0, 1.665, 0.153);
+  const noseGuard = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.065, 0.06), darkGearMat);
+  noseGuard.position.set(0, 1.715, 0.17);
+  g.add(faceCover, noseGuard);
+  // Placas rígidas del chaleco y cierres laterales.
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0x343d32, roughness: 0.88, metalness: 0.08 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.25, 0.045), plateMat);
+  plate.position.set(0, 1.27, 0.125); g.add(plate);
+  [-1,1].forEach(side=>{
+    const sidePouch = new THREE.Mesh(new THREE.BoxGeometry(0.075,0.2,0.12),fabricMat);
+    sidePouch.position.set(side*0.235,1.22,0); g.add(sidePouch);
+  });
   // Rodilleras y guantes como piezas superficiales, sin cambiar articulaciones.
   [-0.145, 0.145].forEach(x => {
     const knee = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.16, 0.09), darkGearMat);
