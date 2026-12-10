@@ -1088,6 +1088,35 @@ function createBotMesh(botId, isLocal = false){
   hitBox.position.y = 0.98;
 
   g.add(legL, legR, hips, torso, neck, head, hair, eyeL, eyeR, armL, armR, hitBox);
+
+  // Equipamiento táctico visual: no modifica hitbox, movimiento ni animaciones.
+  const armorMat = new THREE.MeshStandardMaterial({ color: 0x303b3b, roughness: 0.82, metalness: 0.12 });
+  const armorEdgeMat = new THREE.MeshStandardMaterial({ color: 0x59615a, roughness: 0.72, metalness: 0.22 });
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x17262b, roughness: 0.2, metalness: 0.55 });
+  const fabricDark = new THREE.MeshStandardMaterial({ color: 0x252c2b, roughness: 0.95 });
+  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.48, 0.19), armorMat);
+  vest.position.set(0, 1.23, 0.015); vest.scale.set(1, 1, 0.9); g.add(vest);
+  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.25, 0.035), armorEdgeMat);
+  chestPlate.position.set(0, 1.31, 0.122); g.add(chestPlate);
+  for (const side of [-1, 1]) {
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.14, 0.105), fabricDark);
+    pouch.position.set(side * 0.155, 1.08, 0.12); g.add(pouch);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), armorMat);
+    shoulder.scale.set(1.12, 0.72, 0.9); shoulder.position.set(side * 0.34, 1.43, 0); g.add(shoulder);
+    const knee = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.18, 0.07), armorEdgeMat);
+    knee.position.set(side * 0.145, 0.48, 0.085); g.add(knee);
+  }
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.205, 20, 16), armorMat);
+  helmet.scale.set(1.08, 0.72, 1.04); helmet.position.set(0, 1.83, -0.005); g.add(helmet);
+  const helmetRim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.045, 0.29), armorEdgeMat);
+  helmetRim.position.set(0, 1.77, 0.015); g.add(helmetRim);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.075, 0.045), visorMat);
+  visor.position.set(0, 1.77, 0.17); g.add(visor);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.16), fabricDark);
+  pack.position.set(0, 1.22, -0.19); g.add(pack);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.09, 0.24), armorMat);
+  belt.position.set(0, 0.91, 0); g.add(belt);
+
   g.traverse(o => { if(o.isMesh && o !== hitBox){ o.castShadow = true; o.receiveShadow = true; } });
 
   const bot = {
@@ -1586,10 +1615,22 @@ function addRemotePlayer(p){
   if(!p || p.id === myId || remotePlayers.has(p.id)) return;
   const group = new THREE.Group();
   const color = playerColors[remotePlayers.size % playerColors.length];
-  const armorMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.25 });
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.85, 14), armorMat); torso.position.y = 1.05;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), armorMat); head.position.y = 1.72;
-  group.add(torso, head);
+  const armorMat = new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.16 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x252d31, roughness: 0.9 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0x35413e, roughness: 0.78, metalness: 0.12 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x172a32, roughness: 0.2, metalness: 0.5 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.38, 5, 10), armorMat); torso.position.y = 1.08;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), humanSkinMat); head.position.y = 1.69;
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.205, 18, 14), helmetMat); helmet.scale.y = 0.72; helmet.position.y = 1.78;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.065, 0.035), glassMat); visor.position.set(0, 1.73, 0.16);
+  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.43, 0.2), darkMat); vest.position.set(0, 1.08, 0.025);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.09, 0.22), darkMat); belt.position.y = 0.82;
+  const legs = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.22), darkMat); legs.position.y = 0.39;
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.43, 4, 8), armorMat); leftArm.position.set(-0.31, 1.03, 0.02); leftArm.rotation.z = -0.12;
+  const rightArm = leftArm.clone(); rightArm.position.x = 0.31; rightArm.rotation.z = 0.12;
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.38, 0.15), darkMat); pack.position.set(0, 1.08, -0.19);
+  group.add(torso, head, helmet, visor, vest, belt, legs, leftArm, rightArm, pack);
+  group.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
   group.position.set(p.x || 0, p.y || 0, p.z || 0);
   group.userData.remotePlayerId = p.id;
   torso.userData.remotePlayerId = p.id;
