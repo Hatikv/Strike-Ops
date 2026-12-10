@@ -1141,23 +1141,23 @@ function createBotMesh(botId, isLocal = false){
     map: shirtTex, bumpMap: shirtTex, bumpScale: 0.02, color: shirtColor, roughness: 0.78, metalness: 0.05
   });
 
-  const legGeo = new THREE.CylinderGeometry(0.105, 0.082, 0.74, 14);
+  const legGeo = new THREE.SphereGeometry(1, 20, 16);
   const bootGeo = new THREE.BoxGeometry(0.13, 0.11, 0.24);
 
   const legL = new THREE.Group(); legL.position.set(-0.145, 0.82, 0);
-  const legMeshL = new THREE.Mesh(legGeo, pantsMat); legMeshL.position.y = -0.37;
+  const legMeshL = new THREE.Mesh(legGeo, pantsMat); legMeshL.scale.set(0.105, 0.39, 0.105); legMeshL.position.y = -0.37;
   const bootL = new THREE.Mesh(bootGeo, bootMat); bootL.position.set(0, -0.76, 0.04);
   legL.add(legMeshL, bootL);
 
   const legR = new THREE.Group(); legR.position.set(0.145, 0.82, 0);
-  const legMeshR = new THREE.Mesh(legGeo, pantsMat); legMeshR.position.y = -0.37;
+  const legMeshR = new THREE.Mesh(legGeo, pantsMat); legMeshR.scale.set(0.105, 0.39, 0.105); legMeshR.position.y = -0.37;
   const bootR = new THREE.Mesh(bootGeo, bootMat); bootR.position.set(0, -0.76, 0.04);
   legR.add(legMeshR, bootR);
 
-  const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.18, 16), pantsMat); hips.position.y = 0.86;
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.21, 0.58, 18), shirtMat);
-  torso.scale.set(1.12, 1, 0.72); torso.position.y = 1.22;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 12), humanSkinMat); neck.position.y = 1.54;
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), pantsMat); hips.scale.set(0.225, 0.13, 0.135); hips.position.y = 0.86;
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 22), shirtMat);
+  torso.scale.set(0.285, 0.355, 0.17); torso.position.y = 1.22;
+  const neck = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), humanSkinMat); neck.scale.set(0.072, 0.105, 0.07); neck.position.y = 1.55;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 20, 18), humanSkinMat);
   head.scale.set(0.9, 1.08, 0.96); head.position.y = 1.74;
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.192, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
@@ -1172,15 +1172,15 @@ function createBotMesh(botId, isLocal = false){
   const eyeR = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat); eyeR.position.set(0.062, 1.75, 0.165);
   eyeR.add(new THREE.Mesh(pupilGeo, pupilMat)).position.set(0, 0, 0.016);
 
-  const armGeo = new THREE.CylinderGeometry(0.072, 0.058, 0.56, 12);
+  const armGeo = new THREE.SphereGeometry(1, 20, 16);
   const handGeo = new THREE.SphereGeometry(0.062, 10, 10);
   const armL = new THREE.Group(); armL.position.set(-0.33, 1.44, 0);
-  const sleeveL = new THREE.Mesh(armGeo, shirtMat); sleeveL.position.y = -0.26;
+  const sleeveL = new THREE.Mesh(armGeo, shirtMat); sleeveL.scale.set(0.083, 0.30, 0.083); sleeveL.position.y = -0.26;
   const handL = new THREE.Mesh(handGeo, humanSkinMat); handL.position.y = -0.56;
   armL.add(sleeveL, handL);
 
   const armR = new THREE.Group(); armR.position.set(0.33, 1.44, 0);
-  const sleeveR = new THREE.Mesh(armGeo, shirtMat); sleeveR.position.y = -0.26;
+  const sleeveR = new THREE.Mesh(armGeo, shirtMat); sleeveR.scale.set(0.083, 0.30, 0.083); sleeveR.position.y = -0.26;
   const handR = new THREE.Mesh(handGeo, humanSkinMat); handR.position.y = -0.56;
   armR.add(sleeveR, handR);
 
@@ -1197,9 +1197,9 @@ function createBotMesh(botId, isLocal = false){
   const gearMat = new THREE.MeshStandardMaterial({ color: isLocal ? 0x515b43 : 0x424b3c, roughness: 0.96 });
   const darkGearMat = new THREE.MeshStandardMaterial({ color: 0x20272a, roughness: 0.82 });
   const fabricMat = new THREE.MeshStandardMaterial({ map: pantsTex, color: isLocal ? 0x626b4c : 0x525b43, roughness: 1 });
-  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.43, 0.19), gearMat);
+  const vest = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), gearMat);
   vest.position.set(0, 1.25, 0.015);
-  vest.scale.set(1, 1, 1.05);
+  vest.scale.set(0.292, 0.285, 0.19);
   g.add(vest);
   // Placas y bolsillos frontales del chaleco.
   [-0.145, 0, 0.145].forEach((x, i) => {
@@ -1793,9 +1793,12 @@ function addRemotePlayer(p){
   const group = new THREE.Group();
   const color = playerColors[remotePlayers.size % playerColors.length];
   const armorMat = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.25 });
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.85, 14), armorMat); torso.position.y = 1.05;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), armorMat); head.position.y = 1.72;
-  group.add(torso, head);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), armorMat); torso.scale.set(0.29, 0.43, 0.17); torso.position.y = 1.08;
+  const neck = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), armorMat); neck.scale.set(0.075, 0.11, 0.07); neck.position.y = 1.55;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 20), armorMat); head.scale.set(0.18, 0.22, 0.17); head.position.y = 1.76;
+  const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), armorMat); shoulderL.scale.set(0.12, 0.13, 0.13); shoulderL.position.set(-0.31, 1.39, 0);
+  const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.31;
+  group.add(torso, neck, head, shoulderL, shoulderR);
   group.position.set(p.x || 0, p.y || 0, p.z || 0);
   group.userData.remotePlayerId = p.id;
   torso.userData.remotePlayerId = p.id;
